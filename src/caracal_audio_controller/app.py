@@ -34,14 +34,24 @@ except ImportError as exc:
 
 
 APP_NAME = "Caracal Audio Controller"
-ACCENT = "#f6c177"
-BG = "#181616"
-PANEL = "#1f1e1c"
-TEXT = "#dcd7ba"
-MUTED = "#9cabca"
-INFO = "#7fb4ca"
-SUCCESS = "#a6da95"
-DANGER = "#e46876"
+# Palette mirrors the caracal-setup "warm workshop" design tokens (oklch hue 74).
+ACCENT = "#f8ba63"  # --color-accent
+BG = "#0e0b07"  # --color-paper
+PANEL = "#16120d"  # --color-paper-2
+WELL = "#070504"  # --color-paper-3
+TEXT = "#e5ddd1"  # --color-ink
+TEXT_DIM = "#aaa49a"  # --color-ink-2
+MUTED = "#8b857d"  # --color-muted
+RULE = "#322d26"  # --color-rule
+RULE_SOFT = "#1e1a14"  # --color-rule-2
+FOCUS = "#ffb000"  # --color-focus
+INFO = "#73b8da"  # --color-info
+SUCCESS = "#78d694"  # --color-success
+DANGER = "#e36364"  # --color-danger
+# Accent blends (color-mix in the setup CSS).
+ACCENT_BORDER = "#6d5738"  # accent 30% over rule
+ACCENT_BORDER_MID = "#8b6c41"  # accent 45% over rule
+ACCENT_BORDER_HOVER = "#9f7b48"  # accent 55% over rule
 YABRIDGE_SCAN_INTERVAL_MS = 60000
 YABRIDGE_INITIAL_SCAN_MS = 3500
 CARACAL_UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000
@@ -313,9 +323,21 @@ class StatusWindow(QMainWindow):
         self.setMinimumSize(620, 440)
 
         root = QWidget()
-        layout = QVBoxLayout(root)
-        layout.setContentsMargins(22, 22, 22, 22)
-        layout.setSpacing(14)
+        outer = QVBoxLayout(root)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+
+        # Registration edge: 2px amber band across the window top.
+        edge = QFrame()
+        edge.setObjectName("topRule")
+        edge.setFixedHeight(2)
+        outer.addWidget(edge)
+
+        body = QWidget()
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(24, 20, 24, 24)
+        layout.setSpacing(16)
+        outer.addWidget(body, 1)
 
         header = QFrame()
         header.setObjectName("hero")
@@ -328,7 +350,8 @@ class StatusWindow(QMainWindow):
         header_layout.addWidget(icon)
 
         title_box = QVBoxLayout()
-        eyebrow = QLabel("Caracal OS")
+        # Qt style sheets have no text-transform; the eyebrow is written uppercase.
+        eyebrow = QLabel("CARACAL OS")
         eyebrow.setObjectName("eyebrow")
         title = QLabel(APP_NAME)
         title.setObjectName("title")
@@ -352,7 +375,7 @@ class StatusWindow(QMainWindow):
         self.advanced_buttons: dict[str, QPushButton] = {}
         self.advanced_visible = False
 
-        self.advanced_toggle = QPushButton("▶  Advanced")
+        self.advanced_toggle = QPushButton("▶  ADVANCED")
         self.advanced_toggle.setObjectName("advancedToggle")
         self.advanced_toggle.setCheckable(True)
         self.advanced_toggle.clicked.connect(self._toggle_advanced)
@@ -410,8 +433,8 @@ class StatusWindow(QMainWindow):
         group = QGroupBox(title)
         group.setObjectName("sectionGroup")
         gl = QVBoxLayout(group)
-        gl.setContentsMargins(10, 18, 10, 10)
-        gl.setSpacing(4)
+        gl.setContentsMargins(12, 18, 12, 12)
+        gl.setSpacing(6)
         for k in keys:
             cmd = UJUST_COMMANDS[k]
             text = cmd.title
@@ -429,7 +452,7 @@ class StatusWindow(QMainWindow):
         self.advanced_visible = not self.advanced_visible
         self.advanced_panel.setVisible(self.advanced_visible)
         prefix = "▼" if self.advanced_visible else "▶"
-        self.advanced_toggle.setText(f"{prefix}  Advanced")
+        self.advanced_toggle.setText(f"{prefix}  ADVANCED")
 
     def _run_ujust_command(self, key: str) -> None:
         self.controller.run_ujust(key)
@@ -949,7 +972,7 @@ def terminal_args(terminal: str, script: str) -> list[str]:
     name = Path(terminal).name
     home = str(Path.home())
     if name == "ghostty":
-        return ["--working-directory", home, "-e", "bash", "-lc", script]
+        return ["--working-directory=" + home, "-e", "bash", "-lc", script]
     if name == "konsole":
         return ["--workdir", home, "-e", "bash", "-lc", script]
     if name in {"gnome-terminal", "ptyxis", "mate-terminal"}:
@@ -1123,6 +1146,8 @@ def should_ignore_yabridge_path(path: Path) -> bool:
 
 
 def build_stylesheet() -> str:
+    # Mirrors caracal-setup's "warm workshop" UI: hairline rules, amber accent
+    # edges, 8/12px radii, serif display heading, mono log well.
     return f"""
         QMainWindow, QWidget {{
             background: {BG};
@@ -1130,105 +1155,139 @@ def build_stylesheet() -> str:
             font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
             font-size: 14px;
         }}
+        QFrame#topRule {{
+            background: {ACCENT};
+            border: none;
+        }}
         QFrame#hero {{
             background: {PANEL};
-            border: 1px solid rgba(138, 164, 176, 51);
-            border-radius: 16px;
+            border: 1px solid {RULE_SOFT};
+            border-radius: 12px;
         }}
         QLabel#eyebrow {{
             color: {ACCENT};
             font-size: 11px;
-            font-weight: 700;
-            text-transform: uppercase;
+            font-weight: 600;
+            letter-spacing: 2px;
         }}
         QLabel#title {{
             color: {TEXT};
-            font-size: 24px;
-            font-weight: 700;
+            font-family: "IBM Plex Serif", Georgia, serif;
+            font-size: 26px;
+            font-weight: 600;
         }}
         QLabel#muted {{
             color: {MUTED};
         }}
+        QLabel {{
+            background: transparent;
+        }}
         QPushButton {{
             min-height: 40px;
             padding: 0 14px;
-            border-radius: 14px;
-            border: 1px solid rgba(126, 156, 216, 86);
-            background: rgba(126, 156, 216, 31);
+            border-radius: 8px;
+            border: 1px solid {ACCENT_BORDER};
+            background: transparent;
             color: {TEXT};
-            font-weight: 600;
+            font-weight: 500;
         }}
         QPushButton:hover {{
-            border-color: {INFO};
-            background: rgba(127, 180, 202, 46);
+            border-color: {ACCENT_BORDER_HOVER};
+            background: rgba(248, 186, 99, 15);
+        }}
+        QPushButton:pressed {{
+            background: rgba(248, 186, 99, 26);
+        }}
+        QPushButton:focus {{
+            border-color: {FOCUS};
+        }}
+        QPushButton:disabled {{
+            color: {MUTED};
+            border-color: {RULE_SOFT};
+            background: transparent;
         }}
         QTextEdit {{
-            background: rgba(17, 17, 27, 150);
-            color: {TEXT};
-            border: 1px solid rgba(255, 255, 255, 16);
-            border-radius: 14px;
+            background: {WELL};
+            color: {TEXT_DIM};
+            border: 1px solid {RULE_SOFT};
+            border-radius: 8px;
             padding: 12px;
             font-family: "IBM Plex Mono", "SFMono-Regular", monospace;
+            font-size: 13px;
+            selection-background-color: rgba(248, 186, 99, 77);
+            selection-color: {TEXT};
         }}
         QMenu {{
             background: {PANEL};
             color: {TEXT};
-            border: 1px solid rgba(138, 164, 176, 51);
+            border: 1px solid {RULE_SOFT};
             padding: 6px;
         }}
         QMenu::item {{
             padding: 8px 22px;
-            border-radius: 8px;
+            border-radius: 6px;
         }}
         QMenu::item:selected {{
-            background: rgba(127, 180, 202, 46);
+            background: rgba(248, 186, 99, 20);
+            color: {TEXT};
+        }}
+        QMenu::item:disabled {{
+            color: {MUTED};
         }}
         QPushButton#advancedToggle {{
             min-height: 32px;
-            padding: 0 10px;
-            border-radius: 10px;
-            border: 1px solid rgba(138, 164, 176, 51);
-            background: {PANEL};
+            padding: 0 12px;
+            border-radius: 8px;
+            border: 1px solid {RULE};
+            background: transparent;
             color: {MUTED};
+            font-size: 12px;
             font-weight: 600;
+            letter-spacing: 1px;
             text-align: left;
         }}
         QPushButton#advancedToggle:hover {{
-            border-color: {INFO};
             color: {TEXT};
+            border-color: {RULE};
+        }}
+        QPushButton#advancedToggle:checked {{
+            color: {TEXT};
+            border-left: 2px solid {ACCENT};
+            background: rgba(248, 186, 99, 18);
         }}
         QFrame#advancedPanel {{
             background: transparent;
         }}
         QGroupBox#sectionGroup {{
             background: {PANEL};
-            border: 1px solid rgba(138, 164, 176, 40);
-            border-radius: 14px;
-            margin-top: 8px;
+            border: 1px solid {RULE_SOFT};
+            border-radius: 12px;
+            margin-top: 10px;
             padding-top: 4px;
             font-weight: 600;
-            color: {MUTED};
+            color: {TEXT};
         }}
         QGroupBox#sectionGroup::title {{
             subcontrol-origin: margin;
             subcontrol-position: top left;
-            padding: 2px 10px;
-            color: {ACCENT};
+            padding: 0 10px;
+            color: {TEXT};
         }}
         QPushButton#ujustButton {{
-            min-height: 28px;
-            padding: 0 10px;
+            min-height: 30px;
+            padding: 0 12px;
             border-radius: 8px;
-            border: 1px solid rgba(126, 156, 216, 51);
-            background: rgba(126, 156, 216, 15);
-            color: {TEXT};
+            border: 1px solid {RULE};
+            background: transparent;
+            color: {TEXT_DIM};
             font-size: 12px;
             font-weight: 500;
             text-align: left;
         }}
         QPushButton#ujustButton:hover {{
-            border-color: {INFO};
-            background: rgba(127, 180, 202, 35);
+            border-color: {ACCENT_BORDER_MID};
+            background: rgba(248, 186, 99, 15);
+            color: {TEXT};
         }}
     """
 
