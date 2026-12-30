@@ -207,6 +207,23 @@ class CaracalUpdateCheckCommandsTest(unittest.TestCase):
             self.assertEqual(app.caracal_update_check_commands(), [])
 
 
+class TrayAlertsTest(unittest.TestCase):
+    def test_yabridge_alert_stays_when_caracal_updates_disabled(self):
+        self.assertEqual(
+            app.tray_alerts(True, True, False),
+            ["Windows VSTs need yabridge sync"],
+        )
+
+    def test_caracal_update_alert_enabled_by_default(self):
+        self.assertEqual(
+            app.tray_alerts(True, True, True),
+            ["Windows VSTs need yabridge sync", "Caracal OS update available"],
+        )
+
+    def test_no_alerts(self):
+        self.assertEqual(app.tray_alerts(False, False, True), [])
+
+
 class UjustToggleLabelTest(unittest.TestCase):
     def test_states(self):
         self.assertEqual(app.ujust_toggle_label(None), "…")

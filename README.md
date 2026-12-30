@@ -11,7 +11,7 @@ It is intentionally separate from `caracal-software-installer`: the installer is
 - left-click the tray icon to run `ujust update-audio`
 - sync Windows VSTs with yabridge
 - switch to a notification tray icon when the Wine VST3 folder changes after the last recorded yabridge sync
-- notify when a new Caracal OS image is available
+- notify when a new Caracal OS image is available (can be toggled off in the tray menu without affecting yabridge sync alerts)
 - route packaged system plugins into user scan directories
 - clear regenerated plugin convolution and cab cache files
 - restart PipeWire

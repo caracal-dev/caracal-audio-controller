@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 try:
-    from PySide6.QtCore import QObject, QProcess, QTimer, Qt, Signal
+    from PySide6.QtCore import QObject, QProcess, QSettings, QTimer, Qt, Signal
     from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPixmap
     from PySide6.QtWidgets import (
         QApplication,
@@ -57,6 +57,7 @@ YABRIDGE_INITIAL_SCAN_MS = 3500
 CARACAL_UPDATE_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000
 CARACAL_UPDATE_INITIAL_CHECK_MS = 15000
 CARACAL_UPDATE_CHECK_TIMEOUT_MS = 5 * 60 * 1000
+CARACAL_UPDATE_NOTIFICATIONS_KEY = "notifications/caracal_updates"
 
 
 @dataclass(frozen=True)
@@ -493,6 +494,10 @@ class AudioController(QObject):
         self.yabridge_notified = False
         self.caracal_update_pending = False
         self.caracal_update_notified = False
+        self.settings = QSettings("caracal", "caracal-audio-controller")
+        self.caracal_update_notifications_enabled = bool(
+            self.settings.value(CARACAL_UPDATE_NOTIFICATIONS_KEY, True, type=bool)
+        )
         self.update_check_process: QProcess | None = None
         self.update_check_show_clear_message = False
         self.update_check_commands: list[list[str]] = []
@@ -574,6 +579,12 @@ class AudioController(QObject):
         update_check_item = QAction("Check for Caracal Updates", menu)
         update_check_item.triggered.connect(lambda checked=False: self.scan_caracal_update_state(show_clear_message=True))
         menu.addAction(update_check_item)
+
+        self.caracal_update_notifications_item = QAction("Notify About Caracal OS Updates", menu)
+        self.caracal_update_notifications_item.setCheckable(True)
+        self.caracal_update_notifications_item.setChecked(self.caracal_update_notifications_enabled)
+        self.caracal_update_notifications_item.toggled.connect(self.set_caracal_update_notifications_enabled)
+        menu.addAction(self.caracal_update_notifications_item)
 
         upgrade_item = QAction("Upgrade Caracal OS", menu)
         upgrade_item.triggered.connect(lambda checked=False: self.run_action("upgrade"))
@@ -913,7 +924,7 @@ class AudioController(QObject):
             message = summary or "A new Caracal OS version is available. Run Update Caracal OS."
             if not previous:
                 self._append_log(message)
-            if not self.caracal_update_notified:
+            if self.caracal_update_notifications_enabled and not self.caracal_update_notified:
                 self.tray.showMessage(APP_NAME, message, QSystemTrayIcon.Information, 9000)
                 self.caracal_update_notified = True
         else:
@@ -922,12 +933,22 @@ class AudioController(QObject):
                 self._append_log(summary or "Caracal OS is current.")
         self.update_tray_alert_state()
 
+    def set_caracal_update_notifications_enabled(self, enabled: bool) -> None:
+        self.caracal_update_notifications_enabled = enabled
+        self.settings.setValue(CARACAL_UPDATE_NOTIFICATIONS_KEY, enabled)
+        if not enabled:
+            self.caracal_update_notified = False
+        item = getattr(self, "caracal_update_notifications_item", None)
+        if item is not None and item.isChecked() != enabled:
+            item.setChecked(enabled)
+        self.update_tray_alert_state()
+
     def update_tray_alert_state(self) -> None:
-        alerts: list[str] = []
-        if self.yabridge_pending:
-            alerts.append("Windows VSTs need yabridge sync")
-        if self.caracal_update_pending:
-            alerts.append("Caracal OS update available")
+        alerts = tray_alerts(
+            self.yabridge_pending,
+            self.caracal_update_pending,
+            self.caracal_update_notifications_enabled,
+        )
 
         if alerts:
             self.tray.setIcon(self.notification_icon)
@@ -1033,6 +1054,19 @@ def parse_caracal_update_check_output(exit_code: int, output: str) -> tuple[bool
         return True, "A new Caracal OS version is available. Run Update Caracal OS."
 
     return False, first_nonempty_line(text) or "Caracal OS is current."
+
+
+def tray_alerts(
+    yabridge_pending: bool,
+    caracal_update_pending: bool,
+    caracal_update_notifications: bool,
+) -> list[str]:
+    alerts: list[str] = []
+    if yabridge_pending:
+        alerts.append("Windows VSTs need yabridge sync")
+    if caracal_update_pending and caracal_update_notifications:
+        alerts.append("Caracal OS update available")
+    return alerts
 
 
 def first_nonempty_line(text: str) -> str:
